@@ -4,13 +4,15 @@
 /* Semua data dan sesi lewat /api (Neon + Vercel Blob di sisi server). */
 async function apiCall(path, { method = 'GET', body } = {}) {
   let res;
+  busy(1);
   try {
     res = await fetch('/api' + path, {
       method, credentials: 'same-origin',
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch { throw new Error('Server tidak dapat dihubungi. Periksa koneksi internet.'); }
+  } catch { busy(-1); throw new Error('Server tidak dapat dihubungi. Periksa koneksi internet.'); }
+  busy(-1);
   let data = null;
   try { data = await res.json(); } catch { /* bukan JSON */ }
   if (!res.ok) {
@@ -64,6 +66,7 @@ async function boot() {
   try { await refresh(); } catch { /* pesan sudah disimpan */ }
   state.loading = false;
   render();
+  pageIn();
 }
 
 /* ---------- Simpanan lokal ---------- */
@@ -75,22 +78,54 @@ function toggleSaved(id) {
 }
 
 /* ---------- Notifikasi ---------- */
+const TOASTS = { success: ['check', 'text-emerald-600'], error: ['circle-alert', 'text-red-600'], warning: ['triangle-alert', 'text-amber-600'] };
 function toast(message, kind = 'success') {
   let box = $('#toasts');
   if (!box) {
     box = document.createElement('div');
     box.id = 'toasts';
-    box.className = 'fixed top-4 right-4 z-50 flex max-w-sm flex-col gap-2';
+    box.setAttribute('aria-live', 'polite');
+    box.className = 'fixed top-4 right-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2';
     document.body.appendChild(box);
   }
   const color = kind === 'error' ? 'border-red-200 bg-red-50 text-red-800' : kind === 'warning'
     ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-[#E5E5EB] bg-white text-black';
+  const [ico, tone] = TOASTS[kind] || TOASTS.success;
   const el = document.createElement('div');
   el.setAttribute('role', 'status');
-  el.className = `border rounded-sm p-3 text-xs font-semibold shadow-xl ${color}`;
-  el.textContent = message;
+  el.title = 'Klik untuk menutup';
+  el.className = `toast relative flex items-start gap-2.5 overflow-hidden border rounded-sm p-3 text-xs font-semibold shadow-xl ${color}`;
+  el.innerHTML = `<span class="${tone} mt-px shrink-0">${icon(ico, 'h-4 w-4')}</span><span class="flex-1 leading-relaxed"></span><span class="toast-bar absolute inset-x-0 bottom-0 h-0.5 bg-current opacity-30"></span>`;
+  el.children[1].textContent = message;
+  const close = () => {
+    if (!el.isConnected || el.classList.contains('toast-out')) return;
+    el.classList.add('toast-out');
+    setTimeout(() => el.remove(), 220);
+  };
+  el.onclick = close;
   box.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  setTimeout(close, 4200);
+}
+
+/* ---------- Indikator memuat (garis merah di atas layar) ---------- */
+let pendingCalls = 0;
+let topTimer = 0;
+function busy(delta) {
+  pendingCalls = Math.max(0, pendingCalls + delta);
+  if (pendingCalls > 0) {
+    const bar = $('#topbar');
+    if (bar) bar.classList.remove('done');
+    else if (!topTimer) {
+      topTimer = setTimeout(() => {
+        topTimer = 0;
+        if (pendingCalls > 0 && !$('#topbar')) { const el = document.createElement('div'); el.id = 'topbar'; document.body.appendChild(el); }
+      }, 150);
+    }
+  } else {
+    clearTimeout(topTimer); topTimer = 0;
+    const bar = $('#topbar');
+    if (bar) { bar.classList.add('done'); setTimeout(() => { if (pendingCalls === 0) bar.remove(); }, 500); }
+  }
 }
 
 /* ---------- Router (alamat bersih lewat History API) ---------- */
@@ -99,11 +134,21 @@ function currentRoute() {
   return { path, query: new URLSearchParams(location.search) };
 }
 let lastPath = '';
+let pageTimer = 0;
+function pageIn() {
+  const app = $('#app');
+  if (!app) return;
+  app.classList.remove('page-in');
+  void app.offsetWidth;
+  app.classList.add('page-in');
+  clearTimeout(pageTimer);
+  pageTimer = setTimeout(() => app.classList.remove('page-in'), 1000);
+}
 function navigated() {
   api.redraw = null;
   const { path } = currentRoute();
   render();
-  if (path !== lastPath) window.scrollTo(0, 0);
+  if (path !== lastPath) { window.scrollTo(0, 0); pageIn(); }
   lastPath = path;
 }
 function go(path, replace = false) {
@@ -192,7 +237,7 @@ function publicPage(ctx, html, { needsData = true } = {}) {
   ctx.app.innerHTML = `<div class="min-h-screen flex flex-col bg-white dark:bg-black text-black dark:text-white transition-colors">
     ${header(ctx.path)}
     ${state.pubsError ? `<p role="alert" class="mx-auto mt-4 w-full max-w-7xl px-6 text-sm text-red-700 dark:text-red-300">${esc(state.pubsError)}</p>` : ''}
-    <main class="flex-1">${waiting ? '<div role="status" class="min-h-[40vh] py-16 text-center text-sm text-[#77777D]">Memuat halaman…</div>' : html()}</main>
+    <main class="flex-1">${waiting ? '<div role="status" aria-label="Memuat halaman" class="mx-auto max-w-6xl space-y-5 px-6 py-16"><div class="skeleton h-9 w-1/3"></div><div class="skeleton h-4 w-2/3"></div><div class="grid gap-5 pt-6 sm:grid-cols-2 lg:grid-cols-3"><div class="skeleton h-64"></div><div class="skeleton h-64"></div><div class="skeleton h-64"></div></div></div>' : html()}</main>
     ${footer()}
   </div>`;
   return !waiting;
@@ -570,7 +615,9 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-theme],[data-menu],[data-share],[data-save],[data-cookie-open]');
   if (!t) return;
   if (t.hasAttribute('data-theme')) {
+    document.documentElement.classList.add('theme-anim');
     document.documentElement.classList.toggle('dark');
+    setTimeout(() => document.documentElement.classList.remove('theme-anim'), 400);
     $$('[data-theme]').forEach((b) => (b.innerHTML = isDark() ? icon('sun', 'w-4 h-4 text-amber-400') : icon('moon')));
   } else if (t.hasAttribute('data-menu')) {
     const drawer = $('#drawer');
