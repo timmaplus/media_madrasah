@@ -93,14 +93,22 @@ function toast(message, kind = 'success') {
   setTimeout(() => el.remove(), 4000);
 }
 
-/* ---------- Router berbasis hash (cocok untuk GitHub Pages) ---------- */
+/* ---------- Router (alamat bersih lewat History API) ---------- */
 function currentRoute() {
-  const [path, query = ''] = (location.hash.slice(1) || '/').split('?');
-  return { path: path.replace(/\/+$/, '') || '/', query: new URLSearchParams(query) };
+  const path = location.pathname.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
+  return { path, query: new URLSearchParams(location.search) };
+}
+let lastPath = '';
+function navigated() {
+  api.redraw = null;
+  const { path } = currentRoute();
+  render();
+  if (path !== lastPath) window.scrollTo(0, 0);
+  lastPath = path;
 }
 function go(path, replace = false) {
-  if (replace) location.replace('#' + path);
-  else location.hash = path;
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  navigated();
 }
 
 const routes = [];
@@ -123,22 +131,22 @@ function render() {
 const NAV = [['Beranda', '/'], ['Tentang', '/about'], ['Karya Digital', '/karya'], ['Arsip Majalah', '/majalah']];
 const isDark = () => document.documentElement.classList.contains('dark');
 const themeButton = () => `<button type="button" data-theme class="p-2 text-[#555555] dark:text-[#A0A0A5] hover:text-[#DF2531] rounded-xs transition-colors" aria-label="${isDark() ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}">${isDark() ? icon('sun', 'w-4 h-4 text-amber-400') : icon('moon')}</button>`;
-const logo = (cls) => `<img src="logo.svg" alt="" aria-hidden="true" class="${cls}">`;
+const logo = (cls) => `<img src="/logo.svg" alt="" aria-hidden="true" class="${cls}">`;
 
 function header(path) {
   const active = (href) => (href === '/' ? path === '/' : path.startsWith(href));
   return `<header class="sticky top-0 z-40 bg-white/95 dark:bg-black/95 backdrop-blur-md border-b border-[#E5E5EB] dark:border-[#242429] transition-colors">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-3 lg:gap-8">
-    <a href="#/" class="group flex items-center gap-2.5 sm:gap-3 shrink-0" aria-label="Media Madrasah — Beranda">
+    <a href="/" class="group flex items-center gap-2.5 sm:gap-3 shrink-0" aria-label="Media Madrasah — Beranda">
       ${logo('h-8 w-10 shrink-0 rounded-xs object-contain')}
       <span class="font-display text-lg lg:text-xl font-bold tracking-tight text-black dark:text-white whitespace-nowrap shrink-0 group-hover:text-[#DF2531] dark:group-hover:text-[#DF2531] transition-colors">Media Madrasah</span>
     </a>
     <nav class="hidden md:flex items-center gap-3.5 lg:gap-6 xl:gap-8 text-xs lg:text-sm font-medium text-[#555555] dark:text-[#A0A0A5] shrink-0">
-      ${NAV.map(([label, href]) => `<a href="#${href}" class="whitespace-nowrap shrink-0 transition-colors py-1 relative ${active(href) ? 'text-[#DF2531] dark:text-[#DF2531] font-semibold' : 'hover:text-black dark:hover:text-white'}">${label}${active(href) ? '<span class="absolute bottom-0 left-0 right-0 h-0.5 bg-[#DF2531]"></span>' : ''}</a>`).join('')}
+      ${NAV.map(([label, href]) => `<a href="${href}" class="whitespace-nowrap shrink-0 transition-colors py-1 relative ${active(href) ? 'text-[#DF2531] dark:text-[#DF2531] font-semibold' : 'hover:text-black dark:hover:text-white'}">${label}${active(href) ? '<span class="absolute bottom-0 left-0 right-0 h-0.5 bg-[#DF2531]"></span>' : ''}</a>`).join('')}
     </nav>
     <div class="hidden sm:flex items-center gap-2 lg:gap-4 shrink-0">
       ${themeButton()}
-      <a href="#/majalah" class="inline-flex items-center gap-1.5 lg:gap-2 px-3 lg:px-4 py-2 text-xs font-semibold tracking-wide text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-colors whitespace-nowrap shrink-0 shadow-sm">${icon('book-open', 'w-3.5 h-3.5 shrink-0')}<span>Baca Edisi Terbaru</span></a>
+      <a href="/majalah" class="inline-flex items-center gap-1.5 lg:gap-2 px-3 lg:px-4 py-2 text-xs font-semibold tracking-wide text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-colors whitespace-nowrap shrink-0 shadow-sm">${icon('book-open', 'w-3.5 h-3.5 shrink-0')}<span>Baca Edisi Terbaru</span></a>
     </div>
     <div class="flex md:hidden items-center gap-1">
       ${themeButton()}
@@ -146,14 +154,14 @@ function header(path) {
     </div>
   </div>
   <div id="drawer" hidden class="md:hidden border-b border-[#E5E5EB] dark:border-[#242429] bg-white dark:bg-black px-6 py-4 space-y-3">
-    ${NAV.map(([label, href]) => `<a href="#${href}" class="block py-2 text-sm font-medium ${active(href) ? 'text-[#DF2531] font-semibold' : 'text-[#555555] dark:text-[#A0A0A5]'}">${label}</a>`).join('')}
-    <div class="pt-2"><a href="#/majalah" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#DF2531] rounded-xs">${icon('book-open', 'w-3.5 h-3.5')}<span>Baca Edisi Terbaru</span></a></div>
+    ${NAV.map(([label, href]) => `<a href="${href}" class="block py-2 text-sm font-medium ${active(href) ? 'text-[#DF2531] font-semibold' : 'text-[#555555] dark:text-[#A0A0A5]'}">${label}</a>`).join('')}
+    <div class="pt-2"><a href="/majalah" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#DF2531] rounded-xs">${icon('book-open', 'w-3.5 h-3.5')}<span>Baca Edisi Terbaru</span></a></div>
   </div>
 </header>`;
 }
 
 function footer() {
-  const link = (href, label) => `<li><a href="#${href}" class="hover:text-[#DF2531] transition-colors">${label}</a></li>`;
+  const link = (href, label) => `<li><a href="${href}" class="hover:text-[#DF2531] transition-colors">${label}</a></li>`;
   return `<footer class="border-t border-[#E5E5EB] dark:border-[#242429] bg-[#F6F6F8] dark:bg-[#080809] text-[#555555] dark:text-[#9999A0] transition-colors">
   <div class="max-w-7xl mx-auto px-6 py-16">
     <div class="grid grid-cols-1 md:grid-cols-12 gap-12 lg:gap-16">
@@ -193,7 +201,7 @@ function publicPage(ctx, html, { needsData = true } = {}) {
 /* ---------- Komponen ---------- */
 function card(p, layout = 'standard') {
   const mag = p.publication_type === 'magazine_issue';
-  const url = '#' + detailPath(p);
+  const url = detailPath(p);
   const saved = savedIds().includes(p.id);
   const cover = (h) => `<div class="w-full ${h} bg-[#F6F6F8] dark:bg-[#121214] border border-[#E5E5EB] dark:border-[#242429] rounded-xs flex flex-col items-center justify-center p-6 text-center relative overflow-hidden group-hover:border-[#DF2531]/50 transition-colors">
     ${p.cover_url
@@ -275,7 +283,7 @@ function editorialFlow(counts) {
             <p class="mt-1 text-sm leading-relaxed text-[#555555] dark:text-[#A0A0A5]">${admin ? desc : publicDesc}</p>
             ${admin ? `<p class="mt-3 text-xs font-medium text-[#DF2531]">${counts[key]} publikasi</p>` : ''}</div>`;
         return `<li class="group relative flex min-h-44 flex-col justify-between border border-[#E5E5EB] bg-white p-5 transition-colors hover:border-[#DF2531]/60 dark:border-[#242429] dark:bg-[#0D0D0E]">${admin
-          ? `<a href="#/admin/publications?stage=${key}" class="flex min-h-40 flex-col justify-between rounded-xs" aria-label="Lihat publikasi tahap ${label}: ${counts[key]}">${inner}</a>` : inner}</li>`;
+          ? `<a href="/admin/publications?stage=${key}" class="flex min-h-40 flex-col justify-between rounded-xs" aria-label="Lihat publikasi tahap ${label}: ${counts[key]}">${inner}</a>` : inner}</li>`;
       }).join('')}
       </ol>
     </div>
@@ -286,7 +294,7 @@ function editorialFlow(counts) {
 const sectionHead = (kicker, title, href, linkText, extra = '') => `<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
   <div><span class="text-xs font-semibold tracking-wider uppercase text-[#DF2531] font-mono">${kicker}</span>
   <h2 class="font-display text-2xl sm:text-3xl font-bold text-black dark:text-white mt-1">${title}</h2>${extra}</div>
-  <a href="#${href}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#DF2531] hover:underline"><span>${linkText}</span>${icon('chevron-right', 'w-3.5 h-3.5')}</a></div>`;
+  <a href="${href}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#DF2531] hover:underline"><span>${linkText}</span>${icon('chevron-right', 'w-3.5 h-3.5')}</a></div>`;
 const emptyBox = (title, text) => `<div class="p-10 border border-dashed border-[#DF2531]/30 bg-[#F6F6F8] dark:bg-[#0D0D0E] rounded-xs text-center space-y-3">
   <div class="w-12 h-12 rounded-xs bg-[#DF2531]/10 text-[#DF2531] flex items-center justify-center mx-auto">${icon('file-text', 'w-6 h-6')}</div>
   <h3 class="font-display font-bold text-lg text-black dark:text-white">${title}</h3><p class="text-xs text-[#77777D] max-w-md mx-auto">${text}</p></div>`;
@@ -301,8 +309,8 @@ function homePage(ctx) {
       <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-black dark:text-white leading-[1.08] text-balance">Karya tulis dan majalah santri.</h1>
       <p class="text-base sm:text-lg leading-relaxed text-[#555555] dark:text-[#A0A0A5] max-w-2xl">Media Madrasah menerbitkan karya tulis dan arsip majalah untuk dibaca publik tanpa akun.</p>
       <div class="pt-2 flex flex-wrap items-center gap-4">
-        <a href="#/karya" class="inline-flex min-h-11 items-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-all">${icon('book-open')}<span>Baca karya digital</span>${icon('arrow-right', 'w-4 h-4 ml-1')}</a>
-        <a href="#/majalah" class="inline-flex min-h-11 items-center gap-2 px-5 py-3 text-sm font-medium text-black dark:text-white border border-[#E5E5EB] dark:border-[#242429] hover:bg-[#F6F6F8] dark:hover:bg-[#161618] rounded-xs transition-colors"><span>Buka arsip majalah</span></a>
+        <a href="/karya" class="inline-flex min-h-11 items-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-all">${icon('book-open')}<span>Baca karya digital</span>${icon('arrow-right', 'w-4 h-4 ml-1')}</a>
+        <a href="/majalah" class="inline-flex min-h-11 items-center gap-2 px-5 py-3 text-sm font-medium text-black dark:text-white border border-[#E5E5EB] dark:border-[#242429] hover:bg-[#F6F6F8] dark:hover:bg-[#161618] rounded-xs transition-colors"><span>Buka arsip majalah</span></a>
       </div>
       <div class="pt-5 border-t border-[#E5E5EB] dark:border-[#242429] text-sm text-[#555555] dark:text-[#A0A0A5]">Baca terbitan langsung di browser, tanpa membuat akun.</div>
     </div></div></section>
@@ -318,7 +326,7 @@ function homePage(ctx) {
       <div class="inline-flex items-center justify-center p-3 rounded-xs bg-[#DF2531]/10 text-[#DF2531]">${icon('feather', 'w-6 h-6')}</div>
       <h2 class="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-black dark:text-white max-w-2xl mx-auto leading-tight">Karya tulis untuk dibaca dan dibagikan</h2>
       <p class="text-sm sm:text-base leading-relaxed text-[#555555] dark:text-[#A0A0A5] max-w-2xl mx-auto">Melalui karya tulis yang tertata dan santun, santri menyebarkan gagasan bermanfaat ke ruang publik. Website ini menjadi wadah publikasi digital untuk majalah dan karya santri.</p>
-      <div class="pt-2"><a href="#/about" class="inline-flex items-center gap-2 text-xs font-semibold text-[#DF2531] hover:underline"><span>Pelajari Profil &amp; Identitas Media Madrasah</span>${icon('arrow-right', 'w-3.5 h-3.5')}</a></div>
+      <div class="pt-2"><a href="/about" class="inline-flex items-center gap-2 text-xs font-semibold text-[#DF2531] hover:underline"><span>Pelajari Profil &amp; Identitas Media Madrasah</span>${icon('arrow-right', 'w-3.5 h-3.5')}</a></div>
     </div></section>
 
     <section class="max-w-7xl mx-auto px-6">
@@ -332,7 +340,7 @@ function homePage(ctx) {
         <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Baca karya dan majalah santri</h3>
         <p class="text-xs sm:text-sm text-[#A0A0A5] leading-relaxed">Pilih karya digital atau buka arsip edisi majalah. Terbitan dapat dibaca tanpa membuat akun.</p>
       </div>
-      <div class="flex flex-col sm:flex-row items-center gap-4 shrink-0"><a href="#/karya" class="px-6 py-3 text-xs font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-colors whitespace-nowrap shadow-sm">Buka katalog karya</a></div>
+      <div class="flex flex-col sm:flex-row items-center gap-4 shrink-0"><a href="/karya" class="px-6 py-3 text-xs font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs transition-colors whitespace-nowrap shadow-sm">Buka katalog karya</a></div>
     </div></section>
     </div>`;
   });
@@ -365,7 +373,7 @@ function aboutPage(ctx) {
     <section class="max-w-4xl mx-auto px-6 text-center pt-8"><div class="p-8 border border-[#E5E5EB] dark:border-[#242429] bg-white dark:bg-[#0D0D0E] rounded-sm space-y-4">
       <h3 class="font-display text-2xl font-bold text-black dark:text-white">Ingin Menjelajahi Naskah Publikasi?</h3>
       <p class="text-xs sm:text-sm text-[#555555] dark:text-[#A0A0A5] max-w-md mx-auto">Buka katalog karya digital santri atau lihat arsip edisi semester majalah.</p>
-      <div class="pt-2 flex justify-center gap-4"><a href="#/karya" class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs"><span>Katalog Karya Digital</span>${icon('arrow-right', 'w-3.5 h-3.5')}</a></div>
+      <div class="pt-2 flex justify-center gap-4"><a href="/karya" class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#DF2531] hover:bg-[#C01A25] rounded-xs"><span>Katalog Karya Digital</span>${icon('arrow-right', 'w-3.5 h-3.5')}</a></div>
     </div></section>
   </div>`;
   }, { needsData: false });
@@ -480,11 +488,11 @@ function detailPage(ctx, type) {
       return `<div class="max-w-4xl mx-auto px-6 py-20 text-center space-y-4">
         <h2 class="font-display text-2xl font-bold text-black dark:text-white">${mag ? 'Edisi Majalah Tidak Ditemukan' : 'Karya Tidak Ditemukan'}</h2>
         <p class="text-xs text-[#77777D]">${mag ? 'Edisi majalah yang Anda cari' : 'Naskah karya santri yang Anda cari'} belum diterbitkan atau tautan telah dipindahkan.</p>
-        <a href="#${base}" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#DF2531] text-white rounded-xs">${icon('arrow-left', 'w-3.5 h-3.5')}<span>${mag ? 'Kembali ke Arsip Majalah' : 'Kembali ke Katalog Karya'}</span></a></div>`;
+        <a href="${base}" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#DF2531] text-white rounded-xs">${icon('arrow-left', 'w-3.5 h-3.5')}<span>${mag ? 'Kembali ke Arsip Majalah' : 'Kembali ke Katalog Karya'}</span></a></div>`;
     }
     const others = ofType('work').filter((w) => w.id !== p.id).slice(0, 2);
     return `<div class="max-w-7xl mx-auto px-6 py-10 space-y-12 pb-24">
-      <nav class="flex items-center gap-2 text-xs text-[#77777D] font-mono"><a href="#/" class="hover:text-[#DF2531]">Beranda</a><span aria-hidden="true">/</span><a href="#${base}" class="hover:text-[#DF2531]">${mag ? 'Arsip Majalah' : 'Karya Digital'}</a><span aria-hidden="true">/</span><span class="text-black dark:text-white truncate max-w-xs font-medium">${esc(p.title)}</span></nav>
+      <nav class="flex items-center gap-2 text-xs text-[#77777D] font-mono"><a href="/" class="hover:text-[#DF2531]">Beranda</a><span aria-hidden="true">/</span><a href="${base}" class="hover:text-[#DF2531]">${mag ? 'Arsip Majalah' : 'Karya Digital'}</a><span aria-hidden="true">/</span><span class="text-black dark:text-white truncate max-w-xs font-medium">${esc(p.title)}</span></nav>
       <div class="space-y-4 border-b border-[#E5E5EB] dark:border-[#242429] pb-8">
         <div class="flex flex-wrap items-center gap-2 text-xs text-[#77777D]"><span class="font-semibold text-[#DF2531]">${mag ? 'Edisi Majalah Cetak' : 'Karya Digital Santri'}</span><span aria-hidden="true">·</span>${p.semester ? `<span>${esc(p.semester)}</span><span aria-hidden="true">·</span>` : ''}</div>
         <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-black dark:text-white leading-tight">${esc(p.title)}</h1>
@@ -495,8 +503,8 @@ function detailPage(ctx, type) {
         <div class="flex items-center justify-between text-xs text-[#77777D]"><span class="font-semibold text-black dark:text-white">${mag ? 'Penampil Dokumen Digital (Edisi Majalah Lengkap)' : 'Pratinjau karya digital'}</span><span class="font-mono">${mag ? 'Baca atau unduh edisi' : 'Baca atau unduh dokumen'}</span></div>
         <div id="reader"></div>
       </section>
-      ${!mag && others.length ? `<section class="pt-12 border-t border-[#E5E5EB] dark:border-[#242429] space-y-6"><div class="flex items-center justify-between"><h3 class="font-display text-xl font-bold text-black dark:text-white">Karya Santri Lainnya</h3><a href="#/karya" class="text-xs font-semibold text-[#DF2531] hover:underline">Lihat Semua Katalog</a></div><div class="grid grid-cols-1 md:grid-cols-2 gap-8">${others.map((w) => card(w)).join('')}</div></section>` : ''}
-      ${mag ? `<div class="pt-8 border-t border-[#E5E5EB] dark:border-[#242429]"><a href="#/majalah" class="inline-flex items-center gap-2 text-xs font-semibold text-[#DF2531] hover:underline">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Seluruh Arsip Majalah</span></a></div>` : ''}
+      ${!mag && others.length ? `<section class="pt-12 border-t border-[#E5E5EB] dark:border-[#242429] space-y-6"><div class="flex items-center justify-between"><h3 class="font-display text-xl font-bold text-black dark:text-white">Karya Santri Lainnya</h3><a href="/karya" class="text-xs font-semibold text-[#DF2531] hover:underline">Lihat Semua Katalog</a></div><div class="grid grid-cols-1 md:grid-cols-2 gap-8">${others.map((w) => card(w)).join('')}</div></section>` : ''}
+      ${mag ? `<div class="pt-8 border-t border-[#E5E5EB] dark:border-[#242429]"><a href="/majalah" class="inline-flex items-center gap-2 text-xs font-semibold text-[#DF2531] hover:underline">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Seluruh Arsip Majalah</span></a></div>` : ''}
     </div>`;
   });
   if (ready && p) pdfReader($('#reader'), p, ctx.alive);
@@ -526,7 +534,7 @@ function notFoundPage(ctx) {
   publicPage(ctx, () => `<div class="min-h-[70vh] flex items-center justify-center px-6 py-20 text-center"><div class="max-w-md space-y-5">
     <div class="w-12 h-12 rounded-sm bg-[#14382B]/10 dark:bg-[#B48C48]/15 text-[#14382B] dark:text-[#C79E57] flex items-center justify-center mx-auto">${icon('book-x', 'w-6 h-6')}</div>
     <div class="space-y-2"><span class="text-xs font-mono uppercase tracking-widest text-[#78716C]">Galat 404 · Halaman Tidak Ditemukan</span><h1 class="font-serif text-3xl font-bold text-[#14382B] dark:text-[#FAF8F5]">Lembaran yang Dicari Tidak Ada</h1><p class="text-xs sm:text-sm text-[#57534E] dark:text-[#9EA29F] leading-relaxed">Halaman atau publikasi yang Anda tuju mungkin telah dipindahkan, berganti judul, atau tautan yang dimasukkan keliru.</p></div>
-    <div class="pt-2"><a href="#/" class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] bg-[#14382B] hover:bg-[#0F291E] dark:bg-[#2B5E4B] rounded-sm transition-colors">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Beranda Media Madrasah</span></a></div>
+    <div class="pt-2"><a href="/" class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] bg-[#14382B] hover:bg-[#0F291E] dark:bg-[#2B5E4B] rounded-sm transition-colors">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Beranda Media Madrasah</span></a></div>
   </div></div>`, { needsData: false });
 }
 
@@ -570,7 +578,7 @@ document.addEventListener('click', (e) => {
     t.setAttribute('aria-expanded', String(!drawer.hidden));
     t.innerHTML = icon(drawer.hidden ? 'menu' : 'x', 'w-5 h-5');
   } else if (t.hasAttribute('data-share')) {
-    const url = `${location.origin}${location.pathname}#${t.dataset.share}`;
+    const url = `${location.origin}${t.dataset.share}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     t.innerHTML = icon('check', 'w-3.5 h-3.5 text-[#DF2531]');
     setTimeout(() => (t.innerHTML = icon('share-2', 'w-3.5 h-3.5')), 2000);
@@ -582,14 +590,19 @@ document.addEventListener('click', (e) => {
   } else cookieNotice(true);
 });
 
-let lastPath = currentRoute().path;
-window.addEventListener('hashchange', () => {
-  api.redraw = null;
-  const { path } = currentRoute();
-  render();
-  if (path !== lastPath) window.scrollTo(0, 0);
-  lastPath = path;
+/* Tautan internal berpindah halaman tanpa memuat ulang; tautan lama berformat #/... tetap dikenali. */
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target || a.hasAttribute('download')) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  e.preventDefault();
+  if (u.pathname + u.search !== location.pathname + location.search) go(u.pathname + u.search);
 });
+window.addEventListener('popstate', navigated);
+if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1));
+lastPath = currentRoute().path;
 
 const api = { apiCall, state, $, $$, esc, icon, logo, toast, go, route, render, refresh, checkSession, currentRoute, editorialFlow, pagination, detailPath, redraw: null };
 window.MM = api;
