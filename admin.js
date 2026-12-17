@@ -111,12 +111,12 @@ function layout(ctx, title, html) {
   ctx.app.innerHTML = `<div class="min-h-screen bg-[#F6F6F8] dark:bg-[#000000] text-black dark:text-white flex flex-col md:flex-row">
     <aside class="w-full md:w-64 bg-black text-white flex flex-col justify-between shrink-0 border-r border-[#242429]"><div>
       <div class="p-6 border-b border-[#242429]"><div class="flex items-center gap-3">${logo('h-7 w-8 shrink-0 rounded-xs object-contain')}<div><h2 class="font-display font-bold text-sm text-white tracking-wide">Media Madrasah</h2><span class="text-[10px] tracking-wider uppercase text-[#DF2531] font-mono font-semibold">Panel Kurasi Redaksi</span></div></div></div>
-      <nav class="p-4 space-y-1 text-xs">${nav.map(([label, href, ic]) => `<a href="#${href}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xs transition-colors ${ctx.path === href ? 'bg-[#DF2531] text-white font-semibold shadow-xs' : 'text-stone-300 hover:bg-[#161618] hover:text-white'}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
+      <nav class="p-4 space-y-1 text-xs">${nav.map(([label, href, ic]) => `<a href="${href}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xs transition-colors ${ctx.path === href ? 'bg-[#DF2531] text-white font-semibold shadow-xs' : 'text-stone-300 hover:bg-[#161618] hover:text-white'}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
       <div class="mx-4 my-2 p-3 bg-[#0D0D0E] rounded-xs border border-[#242429] text-[11px] space-y-1.5 text-stone-300">${metric('Total Naskah:', state.pubs.length, 'text-white')}${metric('Terbit (Published):', count('published'), 'text-[#DF2531]')}${metric('Draf (Draft):', count('draft'), 'text-amber-400')}</div>
     </div>
     <div class="p-4 border-t border-[#242429] space-y-3">
       <div class="flex items-center justify-between text-xs text-stone-300"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#DF2531]"></div><span class="font-medium truncate max-w-[120px]">${esc(state.admin.username)}</span></div><span class="text-[10px] text-stone-400 uppercase font-mono">Aman</span></div>
-      <div class="flex items-center gap-2 pt-1"><a href="#/" class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] bg-[#161618] hover:bg-[#202024] rounded-xs transition-colors text-white">${icon('arrow-left', 'w-3 h-3 text-[#DF2531]')}<span>Kembali ke Beranda</span></a>
+      <div class="flex items-center gap-2 pt-1"><a href="/" class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] bg-[#161618] hover:bg-[#202024] rounded-xs transition-colors text-white">${icon('arrow-left', 'w-3 h-3 text-[#DF2531]')}<span>Kembali ke Beranda</span></a>
       <button type="button" id="logout" class="inline-flex items-center justify-center p-1.5 bg-[#29080A] hover:bg-[#DF2531] border border-[#641116] rounded-xs text-stone-200 transition-colors cursor-pointer" title="Keluar dari Panel Admin" aria-label="Keluar">${icon('log-out', 'w-3.5 h-3.5')}</button></div>
     </div></aside>
     <div class="flex-1 flex flex-col min-w-0">
@@ -140,7 +140,7 @@ route(/^\/admin$/, (ctx) => {
     ${id === 'password' ? `<button type="button" id="peek" aria-label="Tampilkan kata sandi" class="absolute right-3 top-1/2 -translate-y-1/2 text-[#77777D] hover:text-black dark:hover:text-white">${icon('eye')}</button>` : ''}</div></div>`;
   ctx.app.innerHTML = `<main class="min-h-screen flex flex-col justify-center bg-[#F6F6F8] px-4 py-12 text-black dark:bg-black dark:text-white sm:px-6 lg:px-8"><div class="w-full sm:mx-auto sm:max-w-md">
     <header class="space-y-3 text-center">${logo('mx-auto h-10 w-12 object-contain')}<h1 class="font-display text-2xl font-bold tracking-tight">Media Madrasah — Admin CMS</h1><p class="text-xs text-[#77777D]">Masuk ke area pengelolaan publikasi dan berkas redaksi.</p></header>
-    <section class="mt-8"><a href="#/" class="mb-4 inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[#555555] hover:text-[#DF2531] dark:text-[#A0A0A5]">${icon('arrow-left')}Kembali ke halaman utama</a>
+    <section class="mt-8"><a href="/" class="mb-4 inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[#555555] hover:text-[#DF2531] dark:text-[#A0A0A5]">${icon('arrow-left')}Kembali ke halaman utama</a>
     <div class="mt-4 rounded-sm border border-[#E5E5EB] bg-white px-6 py-8 shadow-sm sm:px-10 dark:border-[#242429] dark:bg-[#0C0C0D]">
       <p id="login-error" role="alert" hidden class="mb-6 rounded-xs border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-[#641116] dark:bg-[#1E080A] dark:text-red-300"></p>
       ${state.authError || state.pubsError ? `<div role="alert" class="mb-6 rounded-xs border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-[#644B16] dark:bg-[#1E1708] dark:text-amber-200">${esc(state.authError || state.pubsError)}</div>` : ''}
@@ -149,7 +149,7 @@ route(/^\/admin$/, (ctx) => {
         ${field('password', 'Kata Sandi (Password)', 'password', 'lock', 'current-password', 'Masukkan kata sandi')}
         <button type="submit" class="${PRIMARY} w-full">Masuk ke Panel Admin</button>
       </form>
-      ${state.needsSetup ? `<p class="mt-4 text-center text-xs"><a href="#/admin/setup" class="font-semibold text-[#DF2531] hover:underline">Belum ada super admin? Buat akun pertama</a></p>` : ''}
+      ${state.needsSetup ? `<p class="mt-4 text-center text-xs"><a href="/admin/setup" class="font-semibold text-[#DF2531] hover:underline">Belum ada super admin? Buat akun pertama</a></p>` : ''}
       <div class="mt-6 border-t border-[#E5E5EB] pt-4 text-center dark:border-[#242429]"><p class="text-[11px] text-[#77777D]">Sesi dilindungi cookie HttpOnly. Hak akses mengikuti peran administrator.</p></div>
     </div></section></div></main>`;
   $('#peek').onclick = (e) => {
@@ -197,7 +197,7 @@ route(/^\/admin\/setup$/, (ctx) => {
         ${passwordInput('setup-confirm', 'Konfirmasi password', 'new-password')}
         <button type="submit" class="${PRIMARY} w-full">Buat super admin</button>
       </form>
-      <p class="mt-4 text-center text-xs"><a href="#/admin" class="text-[#77777D] hover:underline">Kembali ke halaman masuk</a></p>
+      <p class="mt-4 text-center text-xs"><a href="/admin" class="text-[#77777D] hover:underline">Kembali ke halaman masuk</a></p>
     </div></div></main>`;
   $('#setup').onsubmit = async (event) => {
     event.preventDefault();
@@ -222,9 +222,9 @@ route(/^\/admin\/dashboard$/, (ctx) => {
   const counts = { review: 0, editing: 0, published: 0 };
   pubs.forEach((p) => counts[stageOf(p)]++);
   const recent = [...pubs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 5);
-  const stat = (href, label, ic, value) => `<a href="#${href}" class="border border-[#E5E5EB] bg-white p-5 transition-colors hover:border-[#DF2531]/60 dark:border-[#242429] dark:bg-[#0C0C0D]"><div class="flex items-center justify-between text-sm text-[#555555] dark:text-[#A0A0A5]"><span>${label}</span>${icon(ic, 'h-4 w-4 text-[#DF2531]')}</div><div class="mt-2 font-display text-3xl font-bold text-black dark:text-white tabular-nums">${value}</div></a>`;
+  const stat = (href, label, ic, value) => `<a href="${href}" class="border border-[#E5E5EB] bg-white p-5 transition-colors hover:border-[#DF2531]/60 dark:border-[#242429] dark:bg-[#0C0C0D]"><div class="flex items-center justify-between text-sm text-[#555555] dark:text-[#A0A0A5]"><span>${label}</span>${icon(ic, 'h-4 w-4 text-[#DF2531]')}</div><div class="mt-2 font-display text-3xl font-bold text-black dark:text-white tabular-nums">${value}</div></a>`;
   layout(ctx, 'Ringkasan Dashboard Redaksi', `<div class="space-y-8 max-w-6xl">
-    <div class="${PANEL} p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"><div class="space-y-1"><h2 class="font-display text-xl font-bold">Ringkasan alur penerbitan</h2><p class="text-xs text-[#77777D]">Pantau naskah dari kurasi hingga terbit.</p></div><a href="#/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}<span>Tambah Publikasi</span></a></div>
+    <div class="${PANEL} p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"><div class="space-y-1"><h2 class="font-display text-xl font-bold">Ringkasan alur penerbitan</h2><p class="text-xs text-[#77777D]">Pantau naskah dari kurasi hingga terbit.</p></div><a href="/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}<span>Tambah Publikasi</span></a></div>
     <div class="grid gap-3 sm:grid-cols-3">
       ${stat('/admin/publications', 'Total publikasi', 'file-text', pubs.length)}
       ${stat('/admin/publications?type=work', 'Karya digital', 'book-open', pubs.filter((p) => p.publication_type === 'work').length)}
@@ -232,7 +232,7 @@ route(/^\/admin\/dashboard$/, (ctx) => {
     </div>
     ${editorialFlow(counts)}
     <div class="${PANEL} overflow-hidden">
-      <div class="p-5 border-b border-[#E5E5EB] dark:border-[#242429] flex items-center justify-between gap-3"><div><h3 class="font-display text-base font-bold">Daftar Publikasi Terbaru</h3><p class="text-xs text-[#77777D]">Naskah majalah dan karya digital yang paling akhir diperbarui.</p></div><a href="#/admin/publications" class="text-xs font-semibold text-[#DF2531] hover:underline">Lihat Semua Publikasi</a></div>
+      <div class="p-5 border-b border-[#E5E5EB] dark:border-[#242429] flex items-center justify-between gap-3"><div><h3 class="font-display text-base font-bold">Daftar Publikasi Terbaru</h3><p class="text-xs text-[#77777D]">Naskah majalah dan karya digital yang paling akhir diperbarui.</p></div><a href="/admin/publications" class="text-xs font-semibold text-[#DF2531] hover:underline">Lihat Semua Publikasi</a></div>
       <div class="overflow-x-auto"><table class="w-full text-left text-xs">
         <thead class="bg-[#F6F6F8] dark:bg-[#050506] text-[#77777D] border-b border-[#E5E5EB] dark:border-[#242429] font-semibold"><tr><th class="p-3.5 pl-5">Judul &amp; Berkas</th><th class="p-3.5">Jenis</th><th class="p-3.5">Semester / Tema</th><th class="p-3.5">Status</th><th class="p-3.5 pr-5 text-right">Aksi</th></tr></thead>
         <tbody class="divide-y divide-[#E5E5EB] dark:divide-[#242429]">${recent.length ? recent.map((p) => `<tr class="hover:bg-[#F6F6F8] dark:hover:bg-[#141416]">
@@ -240,8 +240,8 @@ route(/^\/admin\/dashboard$/, (ctx) => {
           <td class="p-3.5 text-[#555555] dark:text-[#A0A0A5]">${typeLabel(p)}</td>
           <td class="p-3.5"><div class="text-[#555555] dark:text-[#A0A0A5]">${esc(p.semester || '-')}</div>${p.theme ? `<div class="text-[11px] text-[#77777D] italic truncate max-w-xs">${esc(p.theme)}</div>` : ''}</td>
           <td class="p-3.5"><span class="inline-flex items-center px-2 py-0.5 rounded-xs text-[10px] font-semibold ${badge(p.status === 'published')}">${p.status === 'published' ? 'Published' : 'Draft'}</span></td>
-          <td class="p-3.5 pr-5 text-right"><a href="#/admin/publications/${p.id}/edit" class="font-semibold text-[#DF2531] hover:underline">Kelola</a></td></tr>`).join('')
-          : `<tr><td colspan="5" class="p-10 text-center"><div class="space-y-3">${icon('file-text', 'w-8 h-8 text-[#77777D] mx-auto')}<div class="text-xs font-semibold">Belum ada publikasi yang diunggah</div><p class="text-[11px] text-[#77777D]">Mulai dengan menambahkan karya digital atau edisi majalah.</p><a href="#/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}Tambah Publikasi Pertama</a></div></td></tr>`}
+          <td class="p-3.5 pr-5 text-right"><a href="/admin/publications/${p.id}/edit" class="font-semibold text-[#DF2531] hover:underline">Kelola</a></td></tr>`).join('')
+          : `<tr><td colspan="5" class="p-10 text-center"><div class="space-y-3">${icon('file-text', 'w-8 h-8 text-[#77777D] mx-auto')}<div class="text-xs font-semibold">Belum ada publikasi yang diunggah</div><p class="text-[11px] text-[#77777D]">Mulai dengan menambahkan karya digital atau edisi majalah.</p><a href="/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}Tambah Publikasi Pertama</a></div></td></tr>`}
         </tbody></table></div>
     </div></div>`);
 });
@@ -262,7 +262,7 @@ route(/^\/admin\/publications$/, (ctx) => {
         ${select('status', 'Filter status publikasi', option('all', 'Semua Status', list.status) + option('published', 'Diterbitkan', list.status) + option('draft', 'Draf', list.status))}
         ${select('stage', 'Filter tahap editorial', option('all', 'Semua Tahap', stage) + option('review', 'Kurasi', stage) + option('editing', 'Penyuntingan', stage) + option('published', 'Terbit', stage))}
         ${state.pubs.length ? `<button type="button" id="export" class="${SECONDARY}">${icon('download', 'w-3.5 h-3.5 text-[#DF2531]')}<span class="hidden sm:inline">Ekspor JSON</span></button>` : ''}
-        <a href="#/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}<span>Unggah Naskah</span></a>
+        <a href="/admin/publications/new" class="${PRIMARY}">${icon('plus', 'w-3.5 h-3.5')}<span>Unggah Naskah</span></a>
       </div>
     </div>
     <div id="table" class="${PANEL} overflow-hidden shadow-xs"></div></div>`);
@@ -286,8 +286,8 @@ route(/^\/admin\/publications$/, (ctx) => {
           <td class="p-3.5"><div class="text-[#555555] dark:text-[#A0A0A5]">${esc(p.semester || '-')}</div>${p.theme ? `<div class="text-[11px] text-[#77777D] italic truncate max-w-[200px]">${esc(p.theme)}</div>` : ''}</td>
           <td class="p-3.5"><button type="button" data-act="toggle" class="inline-flex items-center px-2.5 py-1 rounded-xs text-[11px] font-semibold cursor-pointer ${badge(pub)}" title="Klik untuk mengubah status draf / terbit">${pub ? 'Published' : 'Draft'}</button></td>
           <td class="p-3.5 pr-5"><div class="flex items-center justify-end gap-1">
-            ${pub ? `<a href="#${esc(detailPath(p))}" target="_blank" rel="noopener" class="${action}" title="Lihat di Halaman Pembaca">${icon('external-link', 'w-3.5 h-3.5')}</a>` : ''}
-            <a href="#/admin/publications/${p.id}/edit" class="${action}" title="Edit Metadata">${icon('pen-square', 'w-3.5 h-3.5')}</a>
+            ${pub ? `<a href="${esc(detailPath(p))}" target="_blank" rel="noopener" class="${action}" title="Lihat di Halaman Pembaca">${icon('external-link', 'w-3.5 h-3.5')}</a>` : ''}
+            <a href="/admin/publications/${p.id}/edit" class="${action}" title="Edit Metadata">${icon('pen-square', 'w-3.5 h-3.5')}</a>
             <button type="button" data-act="up" class="${action}" title="Pindahkan ke atas" ${i === 0 ? 'disabled' : ''}>${icon('arrow-up', 'w-3.5 h-3.5')}</button>
             <button type="button" data-act="down" class="${action}" title="Pindahkan ke bawah" ${i === state.pubs.length - 1 ? 'disabled' : ''}>${icon('arrow-down', 'w-3.5 h-3.5')}</button>
             <button type="button" data-act="delete" class="${action}" title="Hapus Publikasi">${icon('trash-2', 'w-3.5 h-3.5')}</button>
@@ -351,7 +351,7 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
   const zone = 'flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xs border-2 border-dashed border-[#D0D0D5] bg-[#F6F6F8] p-6 text-center text-xs transition-colors hover:border-[#DF2531] disabled:opacity-60 dark:border-[#28282E] dark:bg-[#141416]';
   const prompt = (title, hint) => `${icon('cloud-upload', 'h-8 w-8 text-[#DF2531]')}<span class="font-semibold">${title}</span><span class="text-[#77777D]">${hint}</span>`;
   layout(ctx, 'Unggah Publikasi', `<div class="max-w-3xl space-y-8">
-    <a href="#/admin/publications" class="flex items-center gap-1 text-xs text-[#77777D] hover:underline">${icon('arrow-left', 'h-3.5 w-3.5')}Kembali ke Daftar Publikasi</a>
+    <a href="/admin/publications" class="flex items-center gap-1 text-xs text-[#77777D] hover:underline">${icon('arrow-left', 'h-3.5 w-3.5')}Kembali ke Daftar Publikasi</a>
     <div class="${PANEL} space-y-6 p-6 shadow-xs sm:p-8">
       <div class="border-b border-[#E5E5EB] pb-4 dark:border-[#242429]"><h2 class="font-display text-lg font-bold">Unggah PDF untuk publikasi</h2><p class="mt-1 text-xs text-[#77777D]">Berkas diperiksa sebelum publikasi tersedia di katalog.</p></div>
       <form id="upload" class="space-y-6">
@@ -371,7 +371,7 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
         <label class="${LABEL}">Slug URL (otomatis)<input id="slug" readonly value="publikasi" class="${INPUT} font-mono"></label>
         ${errorLine('file-error')}
         <p id="progress" role="status" aria-live="polite" class="text-xs text-[#DF2531]"></p>
-        <div class="flex justify-end gap-3 border-t border-[#E5E5EB] pt-4 dark:border-[#242429]"><a href="#/admin/publications" class="${SECONDARY}">Batal</a><button type="submit" id="submit" class="${PRIMARY}">Unggah &amp; Simpan</button></div>
+        <div class="flex justify-end gap-3 border-t border-[#E5E5EB] pt-4 dark:border-[#242429]"><a href="/admin/publications" class="${SECONDARY}">Batal</a><button type="submit" id="submit" class="${PRIMARY}">Unggah &amp; Simpan</button></div>
       </form></div></div>`);
 
   dropZone($('#pdf-zone'), $('#pdf'), async (file) => {
@@ -448,14 +448,14 @@ route(/^\/admin\/publications\/([^/]+)\/edit$/, (ctx) => {
   if (!guard(ctx)) return;
   const p = state.pubs.find((x) => x.id === ctx.params[0]);
   if (!p) {
-    layout(ctx, 'Publikasi Tidak Ditemukan', `<div class="p-8 text-center space-y-4"><p class="text-xs text-[#77777D]">Publikasi tidak ditemukan.</p><a href="#/admin/publications" class="${PRIMARY}">Kembali ke Daftar Publikasi</a></div>`);
+    layout(ctx, 'Publikasi Tidak Ditemukan', `<div class="p-8 text-center space-y-4"><p class="text-xs text-[#77777D]">Publikasi tidak ditemukan.</p><a href="/admin/publications" class="${PRIMARY}">Kembali ke Daftar Publikasi</a></div>`);
     return;
   }
   const preview = (src) => src
     ? `<img src="${esc(src)}" alt="Pratinjau sampul ${esc(p.title)}" class="h-48 w-36 rounded-xs border border-[#E5E5EB] bg-[#F6F6F8] object-contain dark:border-[#242429] dark:bg-[#141416]">`
     : '<div class="flex h-48 w-36 items-center justify-center rounded-xs border border-dashed border-[#D0D0D5] text-xs text-[#77777D]">Belum ada sampul</div>';
   layout(ctx, `Sunting Publikasi: ${p.title}`, `<div class="max-w-3xl space-y-6">
-    <div class="flex items-center justify-between text-xs text-[#77777D]"><a href="#/admin/publications" class="hover:underline flex items-center gap-1">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Daftar Publikasi</span></a>
+    <div class="flex items-center justify-between text-xs text-[#77777D]"><a href="/admin/publications" class="hover:underline flex items-center gap-1">${icon('arrow-left', 'w-3.5 h-3.5')}<span>Kembali ke Daftar Publikasi</span></a>
       <button type="button" id="delete" class="text-[#DF2531] hover:underline font-semibold flex items-center gap-1">${icon('trash-2', 'w-3.5 h-3.5')}<span>Hapus Publikasi Ini</span></button></div>
     <div class="${PANEL} p-4 flex items-center justify-between gap-3"><div class="flex items-center gap-3"><div class="p-2 bg-[#DF2531] text-white rounded-xs">${icon('file-text', 'w-5 h-5')}</div><div><div class="text-xs font-bold">${esc(p.original_filename || 'Berkas PDF')}</div><div class="text-[11px] text-[#77777D] font-mono">Berkas publikasi</div></div></div><span class="text-[10px] font-mono px-2 py-0.5 rounded-xs bg-red-50 text-[#DF2531] dark:bg-[#1E080A]">PDF tersimpan</span></div>
     <section class="${PANEL} space-y-4 p-5"><div><h2 class="text-sm font-bold">Gambar sampul</h2><p class="mt-1 text-xs text-[#77777D]">Pilih sampul sendiri dalam format JPG/JPEG, maksimal 5 MiB. Gambar tidak dibuat dari PDF.</p></div>
@@ -475,7 +475,7 @@ route(/^\/admin\/publications\/([^/]+)\/edit$/, (ctx) => {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label class="${LABEL}">Semester Terbit<input id="semester" maxlength="100" value="${esc(p.semester)}" class="${INPUT}"></label>
           <label class="${LABEL}">Tema Edisi<input id="theme" maxlength="200" value="${esc(p.theme)}" class="${INPUT}"></label></div>
-        <div class="pt-4 border-t border-[#E5E5EB] dark:border-[#242429] flex justify-end gap-3"><a href="#/admin/publications" class="${SECONDARY}">Batal</a><button type="submit" id="save" class="${PRIMARY}">${icon('save', 'w-3.5 h-3.5')}<span>Simpan Perubahan</span></button></div>
+        <div class="pt-4 border-t border-[#E5E5EB] dark:border-[#242429] flex justify-end gap-3"><a href="/admin/publications" class="${SECONDARY}">Batal</a><button type="submit" id="save" class="${PRIMARY}">${icon('save', 'w-3.5 h-3.5')}<span>Simpan Perubahan</span></button></div>
       </form></div></div>`);
 
   let cover = null;
