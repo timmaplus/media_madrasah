@@ -1,0 +1,10 @@
+{
+  "name": "media-madrasah",
+  "private": true,
+  "type": "module",
+  "description": "Media Madrasah — situs statis + satu fungsi API (Vercel, Neon, Vercel Blob)",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/blob": "^2.9.0"
+  }
+}
