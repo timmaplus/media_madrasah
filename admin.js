@@ -93,7 +93,7 @@ async function logout() {
 /* ---------- Kerangka panel admin ---------- */
 function guard(ctx, superOnly = false) {
   if (state.loading) {
-    ctx.app.innerHTML = '<div class="min-h-screen flex items-center justify-center bg-[#F6F6F8] dark:bg-black text-sm text-[#77777D]">Memeriksa sesi admin...</div>';
+    ctx.app.innerHTML = `<div role="status" class="min-h-screen flex items-center justify-center gap-3 bg-[#F6F6F8] dark:bg-black text-sm text-[#77777D]">${icon('loader-circle', 'h-5 w-5 animate-spin text-[#DF2531]')}Memeriksa sesi admin…</div>`;
     return false;
   }
   if (!state.admin) { go('/admin', true); return false; }
@@ -370,6 +370,7 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
           <label class="${LABEL}">Tema Edisi<input id="theme" maxlength="200" class="${INPUT}"></label></div>
         <label class="${LABEL}">Slug URL (otomatis)<input id="slug" readonly value="publikasi" class="${INPUT} font-mono"></label>
         ${errorLine('file-error')}
+        <div class="bar-track" id="bar-track" hidden><div class="bar-fill" id="bar"></div></div>
         <p id="progress" role="status" aria-live="polite" class="text-xs text-[#DF2531]"></p>
         <div class="flex justify-end gap-3 border-t border-[#E5E5EB] pt-4 dark:border-[#242429]"><a href="/admin/publications" class="${SECONDARY}">Batal</a><button type="submit" id="submit" class="${PRIMARY}">Unggah &amp; Simpan</button></div>
       </form></div></div>`);
@@ -415,27 +416,33 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
     const slug = toSlug(title);
     const conflict = 'Publikasi dengan judul ini sudah ada.';
     submit.disabled = true;
+    const setBar = (n) => { $('#bar-track').hidden = n <= 0; $('#bar').style.width = `${n}%`; };
+    setBar(2);
     let pdfPath = '';
     let coverPath = '';
     try {
       if (state.pubs.some((p) => p.slug === slug)) throw new Error(conflict);
       progress.textContent = 'Mengunggah PDF ke Vercel Blob… 0%';
-      pdfPath = await upload('pdfs', 'pdf', pdf, 'application/pdf', (pct) => { progress.textContent = `Mengunggah PDF ke Vercel Blob… ${Math.round(pct)}%`; });
+      pdfPath = await upload('pdfs', 'pdf', pdf, 'application/pdf', (pct) => { progress.textContent = `Mengunggah PDF ke Vercel Blob… ${Math.round(pct)}%`; setBar(Math.max(2, pct * 0.9)); });
       progress.textContent = 'Mengunggah gambar sampul…';
+      setBar(93);
       coverPath = await upload('covers', 'jpg', cover, 'image/jpeg');
       progress.textContent = 'Memeriksa dan menyimpan publikasi…';
+      setBar(97);
       await apiCall('/admin/publications', { method: 'POST', body: {
         title, publication_type: type, description: $('#description').value.trim(),
         semester: $('#semester').value || null, theme: $('#theme').value.trim() || null,
         status: $('#status').value, original_filename: pdf.name, pdf_path: pdfPath, cover_path: coverPath,
       } });
       await refresh();
+      setBar(100);
       progress.textContent = 'PDF dan gambar sampul berhasil disimpan.';
       toast('PDF dan sampul berhasil ditambahkan ke website.');
       setTimeout(() => ctx.alive() && go('/admin/publications'), 700);
     } catch (e) {
       await discard(pdfPath, coverPath);
       progress.textContent = '';
+      setBar(0);
       submit.disabled = false;
       showError('#file-error', e.message);
       toast(e.message, 'error');
