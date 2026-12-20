@@ -1,9 +1,24 @@
 {
   "rewrites": [
+    { "source": "/robots.txt", "destination": "/api/handler?p=robots.txt" },
+    { "source": "/sitemap.xml", "destination": "/api/handler?p=sitemap.xml" },
     { "source": "/api/:path*", "destination": "/api/handler?p=:path*" },
+    { "source": "/", "destination": "/api/handler?p=__seo&path=/" },
+    { "source": "/about", "destination": "/api/handler?p=__seo&path=/about" },
+    { "source": "/karya", "destination": "/api/handler?p=__seo&path=/karya" },
+    { "source": "/karya/:slug", "destination": "/api/handler?p=__seo&path=/karya/$slug" },
+    { "source": "/majalah", "destination": "/api/handler?p=__seo&path=/majalah" },
+    { "source": "/majalah/:slug", "destination": "/api/handler?p=__seo&path=/majalah/$slug" },
     { "source": "/((?!api/|.*\\..*).*)", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/admin/:path*",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

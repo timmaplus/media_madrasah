@@ -158,6 +158,60 @@ function go(path, replace = false) {
 
 const routes = [];
 const route = (pattern, view) => routes.push({ pattern, view });
+
+function setMeta(name, content, property = false) {
+  const attr = property ? 'property' : 'name';
+  let el = document.head.querySelector(`meta[${attr}="${name}"]`);
+  if (!el) { el = document.createElement('meta'); el.setAttribute(attr, name); document.head.appendChild(el); }
+  if (content) el.setAttribute('content', content); else el.remove();
+}
+function setJsonLd(id, data) {
+  let el = document.head.querySelector(`script[data-mm-seo="${id}"]`);
+  if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.dataset.mmSeo = id; document.head.appendChild(el); }
+  el.textContent = data ? JSON.stringify(data) : '';
+}
+function applySeoMetadata(path) {
+  const base = location.origin;
+  const isAdmin = path === '/admin' || path.startsWith('/admin/');
+  const workMatch = path.match(/^\/karya\/([^/]+)$/);
+  const magMatch = path.match(/^\/majalah\/([^/]+)$/);
+  const pub = (workMatch || magMatch)
+    ? (published().find((p) => p.slug === decodeURIComponent((workMatch || magMatch)[1]) && p.publication_type === (workMatch ? 'work' : 'magazine_issue')) || published().find((p) => p.slug === decodeURIComponent((workMatch || magMatch)[1])))
+    : null;
+  let title = 'Media Madrasah — Membaca Dan Berkarya';
+  let description = 'Platform publikasi majalah dan karya digital santri.';
+  let canonical = `${base}${path}`;
+  let type = 'website';
+  let image = `${base}/logo.svg`;
+  let robots = 'index, follow';
+
+  if (isAdmin) robots = 'noindex, nofollow, noarchive';
+  else if (path === '/') canonical = `${base}/`;
+  else if (path === '/about') { title = 'Tentang Media Madrasah'; description = 'Profil, prinsip, dan komitmen Media Madrasah dalam publikasi karya tulis serta majalah santri.'; canonical = `${base}/about`; }
+  else if (path === '/karya') { title = 'Karya Digital Santri | Media Madrasah'; description = 'Kumpulan naskah pemikiran, risalah adab, dan catatan reflektif karya para santri.'; canonical = `${base}/karya`; }
+  else if (path === '/majalah') { title = 'Arsip Edisi Majalah | Media Madrasah'; description = 'Arsip edisi majalah Media Madrasah setiap semester dalam format digital.'; canonical = `${base}/majalah`; }
+  else if (workMatch || magMatch) {
+    if (!pub) robots = 'noindex, follow';
+    else {
+      title = `${pub.title} | Media Madrasah`;
+      description = pub.description || `${pub.title}. Publikasi Media Madrasah.`;
+      canonical = `${base}${magMatch ? '/majalah' : '/karya'}/${encodeURIComponent(pub.slug)}`;
+      type = 'article';
+      if (pub.cover_url) image = pub.cover_url.startsWith('http') ? pub.cover_url : `${base}${pub.cover_url}`;
+    }
+  } else robots = 'noindex, follow';
+
+  document.title = title;
+  let canonicalEl = document.head.querySelector('link[rel="canonical"]');
+  if (!canonicalEl) { canonicalEl = document.createElement('link'); canonicalEl.rel = 'canonical'; document.head.appendChild(canonicalEl); }
+  canonicalEl.href = canonical;
+  setMeta('robots', robots);
+  setMeta('description', description);
+  setMeta('og:type', type, true); setMeta('og:title', title, true); setMeta('og:description', description, true); setMeta('og:image', image, true); setMeta('og:url', canonical, true);
+  setMeta('twitter:card', 'summary_large_image'); setMeta('twitter:title', title); setMeta('twitter:description', description); setMeta('twitter:image', image);
+  setJsonLd('page', null);
+}
+
 let renderToken = 0;
 
 function render() {
@@ -169,6 +223,7 @@ function render() {
   const view = found ? found.view : notFoundPage;
   const params = match ? match.slice(1).map((p) => { try { return decodeURIComponent(p); } catch { return p; } }) : [];
   const alive = () => token === renderToken;
+  applySeoMetadata(path);
   view({ app, params, query, path, alive });
 }
 
@@ -234,6 +289,8 @@ function footer() {
 
 function publicPage(ctx, html, { needsData = true } = {}) {
   const waiting = needsData && state.loading;
+  const seoShell = $('#seo-shell');
+  if (seoShell) seoShell.remove();
   ctx.app.innerHTML = `<div class="min-h-screen flex flex-col bg-white dark:bg-black text-black dark:text-white transition-colors">
     ${header(ctx.path)}
     ${state.pubsError ? `<p role="alert" class="mx-auto mt-4 w-full max-w-7xl px-6 text-sm text-red-700 dark:text-red-300">${esc(state.pubsError)}</p>` : ''}

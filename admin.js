@@ -104,7 +104,7 @@ function guard(ctx, superOnly = false) {
 function layout(ctx, title, html) {
   const sup = state.admin.role === 'super_admin';
   const nav = [['Ringkasan Dashboard', '/admin/dashboard', 'layout-dashboard'], ['Kelola Publikasi', '/admin/publications', 'file-text'],
-    ['Tambah Publikasi', '/admin/publications/new', 'cloud-upload'], ['Ganti Password', '/admin/password', 'key-round']];
+    ['Tambah Publikasi', '/admin/publications/new', 'cloud-upload'], ['SEO Website', '/admin/seo', 'search'], ['Ganti Password', '/admin/password', 'key-round']];
   if (sup) nav.push(['Kelola Akun Admin', '/admin/accounts', 'shield-check']);
   const count = (s) => state.pubs.filter((p) => p.status === s).length;
   const metric = (label, value, cls) => `<div class="flex justify-between text-stone-400"><span>${label}</span><span class="font-bold tabular-nums ${cls}">${value}</span></div>`;
@@ -369,6 +369,10 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
           <label class="${LABEL}">Semester Terbit<select id="semester" class="${INPUT}"><option>Semester Ganjil</option><option>Semester Genap</option></select></label>
           <label class="${LABEL}">Tema Edisi<input id="theme" maxlength="200" class="${INPUT}"></label></div>
         <label class="${LABEL}">Slug URL (otomatis)<input id="slug" readonly value="publikasi" class="${INPUT} font-mono"></label>
+        <section class="space-y-3 rounded-xs border border-[#E5E5EB] p-4 dark:border-[#242429]">
+          <div class="flex items-center justify-between"><h3 class="font-display text-sm font-bold">Pratinjau SEO</h3><span id="desc-count" class="text-xs text-[#77777D]">0/160 karakter</span></div>
+          <div class="rounded border border-[#E5E5EB] bg-white p-3 dark:border-[#242429] dark:bg-[#080809]"><div id="seo-preview-title" class="text-sm font-medium text-[#1A0DAB] dark:text-[#8AB4F8]">Publikasi | Media Madrasah</div><div id="seo-preview-url" class="mt-1 break-all text-xs text-[#006621] dark:text-[#81C995]"></div><div id="seo-preview-desc" class="mt-1 text-xs text-[#555555] dark:text-[#A0A0A5]">Deskripsi otomatis akan digunakan bila bagian deskripsi kosong.</div></div>
+        </section>
         ${errorLine('file-error')}
         <div class="bar-track" id="bar-track" hidden><div class="bar-fill" id="bar"></div></div>
         <p id="progress" role="status" aria-live="polite" class="text-xs text-[#DF2531]"></p>
@@ -402,7 +406,19 @@ route(/^\/admin\/publications\/new$/, (ctx) => {
       showError('#file-error', e.message);
     }
   });
-  $('#title').oninput = (e) => ($('#slug').value = toSlug(e.target.value));
+  const updateSeoPreview = () => {
+    const title = $('#title').value.trim() || 'Publikasi';
+    const slug = toSlug(title);
+    const desc = $('#description').value.trim() || `${$('#type').value === 'magazine_issue' ? 'Arsip edisi majalah' : 'Karya digital santri'} berjudul "${title}".`;
+    $('#slug').value = slug;
+    $('#seo-preview-title').textContent = `${title} | Media Madrasah`;
+    $('#seo-preview-url').textContent = `${location.origin}/${$('#type').value === 'magazine_issue' ? 'majalah' : 'karya'}/${slug}`;
+    $('#seo-preview-desc').textContent = desc.slice(0, 160);
+    $('#desc-count').textContent = `${desc.length}/160 karakter`;
+  };
+  $('#title').oninput = updateSeoPreview;
+  $('#description').oninput = updateSeoPreview;
+  $('#type').onchange = updateSeoPreview;
 
   $('#upload').onsubmit = async (event) => {
     event.preventDefault();
@@ -581,6 +597,30 @@ route(/^\/admin\/password$/, (ctx) => {
       button.disabled = false;
     }
   };
+});
+
+/* ---------- Ringkasan SEO ---------- */
+route(/^\/admin\/seo$/, (ctx) => {
+  if (!guard(ctx)) return;
+  layout(ctx, 'SEO Website', `<div class="mx-auto max-w-6xl space-y-6">
+    <header class="space-y-2"><h2 class="font-display text-xl font-bold">Ringkasan SEO publik</h2><p class="text-sm text-[#77777D]">Konfigurasi lokal dan kelengkapan metadata. Status ini bukan bukti bahwa Google telah mengindeks situs.</p></header>
+    ${errorLine('seo-error')}<section id="seo-summary" class="${PANEL} p-6"><p role="status" class="text-sm text-[#77777D]">Memuat ringkasan SEO…</p></section>
+  </div>`);
+  (async () => {
+    let data;
+    try { data = await apiCall('/admin/seo'); } catch (e) { showError('#seo-error', e.message); return; }
+    if (!ctx.alive()) return;
+    const metric = (label, value) => `<div class="rounded-xs border border-[#E5E5EB] p-4 dark:border-[#242429]"><div class="text-xs text-[#77777D]">${label}</div><div class="mt-1 text-2xl font-bold">${value}</div></div>`;
+    $('#seo-summary').innerHTML = `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      ${metric('Publikasi published', data.published_count)}${metric('Tanpa deskripsi', data.missing_seo_description)}${metric('Tanpa cover', data.missing_cover)}${metric('Slug duplikat', data.duplicate_slugs.length)}</div>
+      <dl class="mt-6 grid gap-4 border-t border-[#E5E5EB] pt-6 text-sm dark:border-[#242429] md:grid-cols-2">
+        <div><dt class="text-[#77777D]">Production site URL</dt><dd class="mt-1 break-all font-medium">${esc(data.production_site_url || 'Belum dikonfigurasi')}</dd></div>
+        <div><dt class="text-[#77777D]">Google verification</dt><dd class="mt-1 font-medium">${data.google_verification_configured ? 'Kode terkonfigurasi' : 'Belum dikonfigurasi'}</dd></div>
+        <div><dt class="text-[#77777D]">Sitemap</dt><dd class="mt-1 break-all"><a class="text-[#DF2531] hover:underline" href="${esc(data.sitemap_url)}" target="_blank" rel="noopener noreferrer">${esc(data.sitemap_url)}</a></dd></div>
+        <div><dt class="text-[#77777D]">Robots</dt><dd class="mt-1 break-all"><a class="text-[#DF2531] hover:underline" href="${esc(data.robots_url)}" target="_blank" rel="noopener noreferrer">${esc(data.robots_url)}</a></dd></div>
+      </dl>
+      ${data.incomplete_metadata.length ? `<div class="mt-6 border-t border-[#E5E5EB] pt-6 dark:border-[#242429]"><h3 class="font-display font-bold">Publikasi belum lengkap</h3><ul class="mt-3 space-y-2 text-sm">${data.incomplete_metadata.map((p) => `<li><a class="hover:text-[#DF2531]" href="/admin/publications/${encodeURIComponent(p.id)}/edit">${esc(p.title || 'Tanpa judul')} — ${esc(p.slug || 'tanpa slug')}</a></li>`).join('')}</ul></div>` : ''}`;
+  })();
 });
 
 /* ---------- Akun admin (khusus super admin) ---------- */
