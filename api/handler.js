@@ -93,6 +93,18 @@ const text = (v, max, label, { required = false } = {}) => {
   if (t.length > max) throw new HttpError(400, `${label} maksimal ${max} karakter.`);
   return t || null;
 };
+const escapeHtml = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const escapeXml = escapeHtml;
+const siteUrl = (req) => {
+  const configured = String(process.env.PUBLIC_SITE_URL || '').trim().replace(/\/+$/, '');
+  if (configured) {
+    try { const u = new URL(configured); if (u.protocol === 'https:' || u.protocol === 'http:') return u.origin; } catch { /* gunakan asal permintaan */ }
+  }
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (host) return `https://${host}`;
+  return 'https://project-name.vercel.app';
+};
+const isPreview = (req) => process.env.VERCEL_ENV !== 'production' || process.env.NODE_ENV !== 'production';
 const oneOf = (v, list, label) => {
   if (!list.includes(v)) throw new HttpError(400, `${label} tidak valid.`);
   return v;
@@ -136,6 +148,13 @@ export function createHandler(deps = realDeps()) {
     for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(body));
+  };
+  const sendText = (res, status, body, contentType, headers = {}) => {
+    res.statusCode = status;
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', contentType);
+    for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
+    res.end(body);
   };
 
   const sameOrigin = (req) => {
@@ -214,6 +233,48 @@ export function createHandler(deps = realDeps()) {
   /* ---------- Rute ---------- */
   const routes = [];
   const on = (method, pattern, fn) => routes.push({ method, pattern, fn });
+
+  on('GET', /^\/robots\.txt$/, async ({ req, res }) => {
+    const base = siteUrl(req);
+    const preview = isPreview(req);
+    const body = preview
+      ? 'User-agent: *\nDisallow: /\n'
+      : `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${base}/sitemap.xml\n`;
+    sendText(res, 200, body, 'text/plain; charset=utf-8', {
+      'Cache-Control': preview ? 'no-store' : 'public, max-age=3600, s-maxage=3600',
+      ...(preview ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive' } : {})
+    });
+  });
+
+  on('GET', /^\/sitemap\.xml$/, async ({ req, res }) => {
+    const base = siteUrl(req);
+    if (isPreview(req)) {
+      sendText(res, 200, '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>', 'application/xml; charset=utf-8', { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
+      return;
+    }
+    const rows = await q("select id,title,slug,publication_type,status,published_at,updated_at,cover_path from publications where status = 'published' order by coalesce(updated_at, published_at) desc, display_order, id limit 50000");
+    const seen = new Set();
+    const urls = [
+      { loc: `${base}/`, lastmod: null },
+      { loc: `${base}/about`, lastmod: null },
+      { loc: `${base}/karya`, lastmod: null },
+      { loc: `${base}/majalah`, lastmod: null }
+    ];
+    for (const p of rows) {
+      if (!p.slug) continue;
+      const loc = `${base}/${p.publication_type === 'magazine_issue' ? 'majalah' : 'karya'}/${encodeURIComponent(p.slug)}`;
+      if (seen.has(loc)) continue;
+      seen.add(loc);
+      const date = p.updated_at || p.published_at;
+      urls.push({ loc, lastmod: date ? new Date(date).toISOString() : null });
+    }
+    const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+    for (const u of urls) {
+      xml.push('  <url>', `    <loc>${escapeXml(u.loc)}</loc>`, u.lastmod ? `    <lastmod>${escapeXml(u.lastmod)}</lastmod>` : null, '  </url>');
+    }
+    xml.push('</urlset>');
+    sendText(res, 200, xml.filter((v) => v !== null).join('\n'), 'application/xml; charset=utf-8', { 'Cache-Control': 'public, max-age=300, s-maxage=300' });
+  });
 
   on('GET', /^\/session$/, async ({ req, res }) => {
     const a = await currentAdmin(req);
@@ -467,6 +528,28 @@ export function createHandler(deps = realDeps()) {
     send(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader('', 0) });
   });
 
+  /* Ringkasan kelengkapan SEO. Status ini hanya konfigurasi lokal, bukan bukti indexing. */
+  on('GET', /^\/admin\/seo$/, async ({ req, res }) => {
+    await requireAdmin(req);
+    const base = siteUrl(req);
+    const rows = await q("select id,title,slug,description,status,publication_type,published_at,cover_path from publications order by display_order, id limit 5000");
+    const slugs = new Map();
+    for (const p of rows) slugs.set(p.slug, (slugs.get(p.slug) || 0) + 1);
+    const published = rows.filter((p) => p.status === 'published');
+    send(res, 200, {
+      production_site_url: process.env.PUBLIC_SITE_URL || null,
+      resolved_site_url: base,
+      sitemap_url: `${base}/sitemap.xml`,
+      robots_url: `${base}/robots.txt`,
+      google_verification_configured: !!String(process.env.GOOGLE_SITE_VERIFICATION || '').trim(),
+      published_count: published.length,
+      missing_seo_description: published.filter((p) => !String(p.description || '').trim()).length,
+      missing_cover: published.filter((p) => !p.cover_path).length,
+      duplicate_slugs: [...slugs.entries()].filter(([, count]) => count > 1).map(([slug]) => slug),
+      incomplete_metadata: published.filter((p) => !p.title || !p.slug || !p.description || !p.cover_path).map((p) => ({ id: p.id, title: p.title, slug: p.slug }))
+    });
+  });
+
   /* Akun admin biasa — hanya super admin. */
   on('GET', /^\/admin\/accounts$/, async ({ req, res }) => {
     await requireAdmin(req, { superOnly: true });
@@ -504,6 +587,75 @@ export function createHandler(deps = realDeps()) {
     try {
       const url = new URL(req.url, 'http://localhost');
       const p = url.searchParams.getAll('p').pop() || '';
+      if (p === '__seo') {
+        const routePath = url.searchParams.get('path') || '/';
+        const base = siteUrl(req);
+        const preview = isPreview(req);
+        let title = 'Media Madrasah — Membaca Dan Berkarya';
+        let description = 'Platform publikasi majalah dan karya digital santri.';
+        let canonical = `${base}${routePath === '/' ? '/' : routePath}`;
+        let type = 'website';
+        let image = `${base}/logo.svg`;
+        let bodyMain = '<h1>Media Madrasah</h1><p>Publikasi majalah dan karya digital santri.</p>';
+        let jsonLd = [];
+        const matchWork = routePath.match(/^\/karya\/([^/]+)$/);
+        const matchMag = routePath.match(/^\/majalah\/([^/]+)$/);
+        const pub = matchWork || matchMag
+          ? (await q("select * from publications where status = 'published' and slug = $1 and publication_type = $2 limit 1", [decodeURIComponent((matchWork || matchMag)[1]), matchWork ? 'work' : 'magazine_issue']))[0]
+          : null;
+
+        if (matchWork || matchMag) {
+          if (!pub) {
+            canonical = `${base}${routePath}`;
+            title = 'Publikasi Tidak Ditemukan | Media Madrasah';
+            description = 'Publikasi yang dicari belum tersedia atau tautan telah dipindahkan.';
+            bodyMain = '<h1>Publikasi Tidak Ditemukan</h1><p>Tautan belum diterbitkan atau telah dipindahkan.</p>';
+          } else {
+            title = `${pub.title} | Media Madrasah`;
+            description = pub.description || `${pub.title}. Publikasi Media Madrasah.`;
+            canonical = `${base}${matchMag ? '/majalah' : '/karya'}/${encodeURIComponent(pub.slug)}`;
+            type = 'article';
+            const cover = await coverUrl(pub, process.env.FILE_MODE);
+            if (cover) image = cover.startsWith('http') ? cover : `${base}${cover}`;
+            bodyMain = `<article><nav aria-label="Breadcrumb"><a href="/">Beranda</a> / <a href="${matchMag ? '/majalah' : '/karya'}">${matchMag ? 'Majalah' : 'Karya Digital'}</a></nav><h1>${escapeHtml(pub.title)}</h1><p>${escapeHtml(pub.description || '')}</p><p><strong>Dokumen publikasi:</strong> <a href="${canonical}">Buka atau unduh dokumen ${escapeHtml(pub.title)}</a></p></article>`;
+            jsonLd.push({ '@context': 'https://schema.org', '@type': 'Article', headline: pub.title, description: description, image: [image], datePublished: pub.published_at || undefined, dateModified: pub.updated_at || pub.published_at || undefined, author: { '@type': 'Organization', name: 'Media Madrasah' }, publisher: { '@type': 'Organization', name: 'Media Madrasah', logo: { '@type': 'ImageObject', url: `${base}/logo.svg` } }, mainEntityOfPage: { '@type': 'WebPage', '@id': canonical } });
+          }
+        } else if (routePath === '/about') {
+          title = 'Tentang Media Madrasah';
+          description = 'Profil, prinsip, dan komitmen Media Madrasah dalam publikasi karya tulis serta majalah santri.';
+          canonical = `${base}/about`;
+          bodyMain = '<h1>Tentang Media Madrasah</h1><p>Media Madrasah adalah platform publikasi digital santri yang menyebarkan gagasan bermanfaat melalui tulisan.</p><h2>Prinsip dan Komitmen Publikasi</h2><p>Dakwah melalui tulisan, tema relevan, dan akses terbuka untuk seluruh pembaca.</p>';
+        } else if (routePath === '/karya') {
+          title = 'Karya Digital Santri | Media Madrasah';
+          description = 'Kumpulan naskah pemikiran, risalah adab, dan catatan reflektif karya para santri.';
+          canonical = `${base}/karya`;
+          const works = await q("select title,slug,description from publications where status = 'published' and publication_type = 'work' order by display_order, id limit 100");
+          bodyMain = `<h1>Karya Digital Santri</h1><p>Kumpulan naskah karya santri yang dapat dibaca dan diunduh.</p><section>${works.map((p) => `<article><h2><a href="/karya/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.description || '')}</p></article>`).join('')}</section>`;
+        } else if (routePath === '/majalah') {
+          title = 'Arsip Edisi Majalah | Media Madrasah';
+          description = 'Arsip edisi majalah Media Madrasah setiap semester dalam format digital.';
+          canonical = `${base}/majalah`;
+          const mags = await q("select title,slug,description,semester,theme from publications where status = 'published' and publication_type = 'magazine_issue' order by display_order, id limit 100");
+          bodyMain = `<h1>Arsip Edisi Majalah Media Madrasah</h1><p>Dokumentasi terbitan majalah Media Madrasah dalam format digital.</p><section>${mags.map((p) => `<article><h2><a href="/majalah/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.description || '')}</p></article>`).join('')}</section>`;
+        } else {
+          canonical = `${base}/`;
+          const latest = await q("select title,slug,publication_type,description from publications where status = 'published' order by display_order, id limit 12");
+          bodyMain = `<h1>Karya tulis dan majalah santri</h1><p>Media Madrasah menerbitkan karya tulis dan arsip majalah untuk dibaca publik tanpa akun.</p><nav aria-label="Navigasi utama"><a href="/karya">Karya Digital</a><a href="/majalah">Arsip Majalah</a><a href="/about">Tentang</a></nav><section><h2>Publikasi Terbaru</h2>${latest.map((p) => `<article><h3><a href="/${p.publication_type === 'magazine_issue' ? 'majalah' : 'karya'}/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></h3><p>${escapeHtml(p.description || '')}</p></article>`).join('')}</section>`;
+          jsonLd.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'Media Madrasah', url: base, description: 'Platform publikasi majalah dan karya digital santri.', logo: `${base}/logo.svg`, image: `${base}/logo.svg` });
+          jsonLd.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Media Madrasah', url: base, inLanguage: 'id-ID', publisher: { '@type': 'Organization', name: 'Media Madrasah' } });
+        }
+
+        if (matchWork || matchMag) {
+          jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Beranda', item: `${base}/` }, { '@type': 'ListItem', position: 2, name: matchMag ? 'Majalah' : 'Karya Digital', item: `${base}${matchMag ? '/majalah' : '/karya'}` }, ...(pub ? [{ '@type': 'ListItem', position: 3, name: pub.title, item: canonical }] : [])] });
+        }
+
+        const robots = preview ? 'noindex, nofollow, noarchive' : ((matchWork || matchMag) && !pub ? 'noindex, follow' : 'index, follow');
+        const verification = String(process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+        const jsonScripts = jsonLd.length ? jsonLd.map((schema) => `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`).join('\n') : '';
+        const html = `<!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="robots" content="${robots}"><meta property="og:type" content="${type}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:image" content="${escapeHtml(image)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(image)}">${verification ? `<meta name="google-site-verification" content="${escapeHtml(verification)}">` : ''}<link rel="icon" type="image/svg+xml" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Outfit:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">${jsonScripts}</head><body><header><nav aria-label="Navigasi utama"><a href="/">Beranda</a> <a href="/karya">Karya</a> <a href="/majalah">Majalah</a> <a href="/about">Tentang</a></nav></header><main id="seo-shell">${bodyMain}</main><div id="app"></div><script src="/blob-client.js"></script><script src="/app.js"></script><script src="/admin.js"></script></body></html>`;
+        sendText(res, (matchWork || matchMag) && !pub ? 404 : 200, html, 'text/html; charset=utf-8', { 'Cache-Control': preview ? 'no-store' : 'public, max-age=60, s-maxage=300', 'X-Robots-Tag': robots });
+        return;
+      }
       const path = `/${p.replace(/^\/+|\/+$/g, '')}`;
       const method = req.method === 'HEAD' ? 'GET' : req.method;
       const route = routes.find((r) => r.method === method && r.pattern.test(path));

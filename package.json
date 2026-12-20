@@ -3,6 +3,12 @@
   "private": true,
   "type": "module",
   "description": "Media Madrasah — situs statis + satu fungsi API (Vercel, Neon, Vercel Blob)",
+  "scripts": {
+    "dev": "bunx vercel dev",
+    "build": "node --check api/handler.js && node --check app.js && node --check admin.js && node --check blob-client.js",
+    "test": "node --test",
+    "lint": "node --check api/handler.js && node --check app.js && node --check admin.js && node --check blob-client.js"
+  },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0"
